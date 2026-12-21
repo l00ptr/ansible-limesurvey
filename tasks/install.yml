@@ -1,0 +1,51 @@
+---
+- name: Check administrator settings
+  ansible.builtin.assert:
+    that:
+      - limesurvey_admin_password | length > 0
+      - limesurvey_admin_email | length > 0
+    fail_msg: limesurvey_admin_password and limesurvey_admin_email are required for the first installation.
+    quiet: true
+
+# The "install" command takes the password as an argument, visible in the
+# process list. instead "installfromconfig" reads it from a file.
+- name: Install LimeSurvey tables
+  block:
+    - name: Write installation parameters
+      ansible.builtin.template:
+        src: install.php.j2
+        dest: "{{ __limesurvey_config_dir }}/install.php"
+        owner: root
+        group: "{{ limesurvey_group }}"
+        mode: "0640"
+      no_log: true
+
+    - name: Create tables and the administrator
+      ansible.builtin.command:
+        argv:
+          - "{{ limesurvey_php_binary }}"
+          - "{{ __limesurvey_console }}"
+          - installfromconfig
+          - "{{ __limesurvey_config_dir }}/install.php"
+          - verbose
+        chdir: "{{ limesurvey_home }}"
+      become: true
+      become_user: "{{ limesurvey_user }}"
+      register: __limesurvey_install
+      changed_when: true
+      # The output contains the database password if the connection fails
+      no_log: true
+  rescue:
+    - name: Report the installation error without passwords
+      ansible.builtin.fail:
+        msg: >-
+          Task "{{ ansible_failed_task.name }}" failed:
+          {{ [__limesurvey_install.stdout | default(''), __limesurvey_install.stderr | default(''),
+              __limesurvey_install.msg | default('')] | join(' ')
+             | replace(limesurvey_db_password or '********', '********')
+             | replace(limesurvey_admin_password, '********') }}
+  always:
+    - name: Remove installation parameters
+      ansible.builtin.file:
+        path: "{{ __limesurvey_config_dir }}/install.php"
+        state: absent

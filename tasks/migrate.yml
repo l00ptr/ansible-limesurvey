@@ -1,0 +1,20 @@
+---
+- name: Migrate the database
+  block:
+    - name: Migrate the database schema
+      ansible.builtin.command:
+        argv: ["{{ limesurvey_php_binary }}", "{{ __limesurvey_console }}", updatedb]
+        chdir: "{{ limesurvey_home }}"
+      become: true
+      become_user: "{{ limesurvey_user }}"
+      register: __limesurvey_updatedb
+      changed_when: "'successfully upgraded' in __limesurvey_updatedb.stdout"
+  rescue:
+    - name: Explain how to recover
+      ansible.builtin.fail:
+        msg: >-
+          Database migration failed:
+          {{ ansible_failed_result.stderr | default('', true) or ansible_failed_result.stdout | default('', true)
+             or ansible_failed_result.msg | default('') }}
+          -- LimeSurvey may still be in maintenance mode. Restore a backup of the database.
+          See "Recovering from a failed update" in the README.

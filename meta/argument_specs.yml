@@ -1,0 +1,39 @@
+---
+argument_specs:
+  main:
+    short_description: Install and update LimeSurvey with a PostgreSQL database
+    options:
+      limesurvey_version: {type: str, description: "Full release name, such as 7.16.0+261221"}
+      limesurvey_download_url: {type: str, description: URL of the zip archive}
+      limesurvey_checksum: {type: str, description: Checksum of the archive or URL of its checksum file}
+      limesurvey_packages: {type: list, elements: str, description: Tools to install}
+      limesurvey_user: {type: str, description: Existing account running PHP}
+      limesurvey_group: {type: str, description: Group of the account running PHP}
+      limesurvey_php_binary: {type: str, description: PHP command line interpreter}
+      limesurvey_domain: {type: str, required: true, description: Domain name of the site}
+      limesurvey_home: {type: path, description: Document root}
+      limesurvey_src_dir: {type: path, description: Directory where releases are extracted}
+      limesurvey_sync_excludes: {type: list, elements: str, description: Other files to keep in the document root}
+      limesurvey_db_host: {type: str, description: PostgreSQL host or socket directory}
+      limesurvey_db_port: {type: int, description: PostgreSQL port}
+      limesurvey_db_name: {type: str, description: Existing database}
+      limesurvey_db_user: {type: str, description: Existing PostgreSQL role}
+      limesurvey_db_password: {type: str, no_log: true, description: Password of the PostgreSQL role}
+      limesurvey_db_sslmode:
+        type: str
+        choices: [disable, allow, prefer, require, verify-ca, verify-full]
+        description: TLS mode of libpq
+      limesurvey_db_table_prefix: {type: str, description: Prefix of the tables}
+      limesurvey_admin_user: {type: str, description: Name of the first administrator}
+      limesurvey_admin_password: {type: str, no_log: true, description: Password of the first administrator}
+      limesurvey_admin_email: {type: str, description: Email address of the first administrator}
+      limesurvey_public_url: {type: str, description: Public URL}
+      limesurvey_session_name_id: {type: str, description: Name of the session cookie without its LS- prefix}
+      limesurvey_webserver_auth: {type: bool, description: Create users authenticated by the web server}
+      limesurvey_webserver_auth_full_name: {type: str, description: Server variable holding the full name}
+      limesurvey_webserver_auth_email: {type: str, description: Server variable holding the email address}
+      limesurvey_webserver_auth_lang: {type: str, description: Language of the created users}
+      limesurvey_webserver_auth_permissions: {type: dict, description: Global permissions of the created users}
+      limesurvey_config: {type: dict, description: Settings merged into config.php}
+      limesurvey_encryption_nonce: {type: str, no_log: true, description: Encryption nonce in hexadecimal}
+      limesurvey_encryption_secretboxkey: {type: str, no_log: true, description: Encryption key in hexadecimal}

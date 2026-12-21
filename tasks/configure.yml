@@ -1,0 +1,80 @@
+---
+# May be shared with other software or roles: keep their owner and mode
+- name: Create base directories # noqa: risky-file-permissions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ limesurvey_src_dir }}"
+    - "{{ __limesurvey_site_dir }}"
+
+- name: Create code directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ limesurvey_home }}"
+    - "{{ limesurvey_home }}/application"
+    - "{{ __limesurvey_config_dir }}"
+
+- name: Create writable directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ limesurvey_user }}"
+    group: "{{ limesurvey_group }}"
+    mode: "0750"
+  loop:
+    - "{{ limesurvey_home }}/upload"
+    - "{{ limesurvey_home }}/tmp"
+    - "{{ __limesurvey_runtime_dir }}"
+
+- name: Look for existing encryption keys
+  ansible.builtin.stat:
+    path: "{{ __limesurvey_config_dir }}/security.php"
+  register: __limesurvey_security
+
+# New keys would make the data already encrypted unreadable
+- name: Check that encryption keys are not lost
+  ansible.builtin.assert:
+    that: >-
+      __limesurvey_security.stat.exists
+      or not __limesurvey_db_installed
+      or (limesurvey_encryption_nonce | length > 0 and limesurvey_encryption_secretboxkey | length > 0)
+    fail_msg: >-
+      The database is already installed but {{ __limesurvey_config_dir }}/security.php is missing.
+      Restore it, or set limesurvey_encryption_nonce and limesurvey_encryption_secretboxkey.
+    quiet: true
+
+- name: Create encryption keys
+  ansible.builtin.template:
+    src: security.php.j2
+    dest: "{{ __limesurvey_config_dir }}/security.php"
+    owner: root
+    group: "{{ limesurvey_group }}"
+    mode: "0640"
+    force: false
+  no_log: true
+
+# The previous task does not change an existing file
+- name: Protect existing encryption keys
+  ansible.builtin.file:
+    path: "{{ __limesurvey_config_dir }}/security.php"
+    state: file
+    owner: root
+    group: "{{ limesurvey_group }}"
+    mode: "0640"
+  when: __limesurvey_security.stat.exists
+
+- name: Configure LimeSurvey
+  ansible.builtin.template:
+    src: config.php.j2
+    dest: "{{ __limesurvey_config_dir }}/config.php"
+    owner: root
+    group: "{{ limesurvey_group }}"
+    mode: "0640"
+  diff: false
+  register: __limesurvey_config_file

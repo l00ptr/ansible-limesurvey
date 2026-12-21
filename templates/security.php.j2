@@ -1,0 +1,12 @@
+<?php
+// Encryption keys of LimeSurvey. Back up this file and NEVER change it:
+// encrypted data can't be read without these keys.
+
+if (!defined('BASEPATH')) {
+    exit('No direct script access allowed');
+}
+
+$config = array();
+$config['encryptionnonce'] = '{{ limesurvey_encryption_nonce or lookup('ansible.builtin.password', '/dev/null', length=48, chars=['0123456789abcdef']) }}';
+$config['encryptionsecretboxkey'] = '{{ limesurvey_encryption_secretboxkey or lookup('ansible.builtin.password', '/dev/null', length=64, chars=['0123456789abcdef']) }}';
+return $config;

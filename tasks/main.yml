@@ -1,6 +1,20 @@
 ---
-# tasks file for l00ptr.limesurvey
-- name: Include install packages
-  include: install_packages_debian.yml
-- name: Include install source
-  include: install_source.yml
+- name: Install required tools
+  ansible.builtin.package:
+    name: "{{ limesurvey_packages }}"
+    state: present
+  when: limesurvey_packages | length > 0
+
+- name: Read the state of the database
+  ansible.builtin.include_tasks: database.yml
+
+- name: Create directories and configuration
+  ansible.builtin.include_tasks: configure.yml
+
+- name: Download and prepare the release
+  ansible.builtin.include_tasks: release.yml
+
+# In check mode, a new release is not downloaded so what follows can't be predicted
+- name: Install or update LimeSurvey
+  ansible.builtin.include_tasks: deploy.yml
+  when: not ansible_check_mode or __limesurvey_release_stat.stat.exists

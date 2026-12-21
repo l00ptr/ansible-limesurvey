@@ -1,0 +1,16 @@
+---
+- name: Look for the maintenance mode command in the deployed code
+  ansible.builtin.stat:
+    path: "{{ limesurvey_home }}/application/commands/SetMaintenanceModeCommand.php"
+  register: __limesurvey_maintenance_command
+
+# Older releases don't have this command
+- name: Enter maintenance mode
+  ansible.builtin.command:
+    argv: ["{{ limesurvey_php_binary }}", "{{ __limesurvey_console }}", setMaintenanceMode, hard-cli]
+    chdir: "{{ limesurvey_home }}"
+  become: true
+  become_user: "{{ limesurvey_user }}"
+  register: __limesurvey_maintenance
+  when: __limesurvey_maintenance_command.stat.exists
+  changed_when: true

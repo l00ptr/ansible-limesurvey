@@ -1,0 +1,55 @@
+---
+- name: Look for the release
+  ansible.builtin.stat:
+    path: "{{ __limesurvey_release }}/application/config/version.php"
+  register: __limesurvey_release_stat
+
+# The release directory only appears once complete: everything is done in a
+# staging directory, renamed at the end.
+- name: Prepare the release
+  when:
+    - not __limesurvey_release_stat.stat.exists
+    - not ansible_check_mode
+  block:
+    - name: Remove leftovers of an interrupted run
+      ansible.builtin.file:
+        path: "{{ __limesurvey_staging }}"
+        state: absent
+
+    - name: Create the staging directory
+      ansible.builtin.file:
+        path: "{{ __limesurvey_staging }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Download LimeSurvey
+      ansible.builtin.get_url:
+        url: "{{ limesurvey_download_url }}"
+        dest: "{{ __limesurvey_staging }}/limesurvey.zip"
+        checksum: "{{ limesurvey_checksum }}"
+        mode: "0600"
+      register: __limesurvey_download
+      until: __limesurvey_download is succeeded
+      retries: 3
+      delay: 5
+
+    - name: Extract LimeSurvey
+      ansible.builtin.unarchive:
+        src: "{{ __limesurvey_staging }}/limesurvey.zip"
+        dest: "{{ __limesurvey_staging }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: u=rwX,go=rX
+
+    - name: Publish the release directory
+      ansible.builtin.command:
+        argv: [mv, -T, "{{ __limesurvey_staging }}/limesurvey", "{{ __limesurvey_release }}"]
+      changed_when: true
+
+    - name: Remove the staging directory
+      ansible.builtin.file:
+        path: "{{ __limesurvey_staging }}"
+        state: absent

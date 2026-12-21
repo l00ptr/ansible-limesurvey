@@ -1,39 +1,20 @@
-<?php if (!defined('BASEPATH')) exit('No direct script access allowed');
-return array(
-  'components' => array(
-    'db' => array(
-      'connectionString' => 'pgsql:host={{ limesurvey_db_host }};port={{ limesurvey_db_port }};user={{ limesurvey_db_user }};password={{ limesurvey_db_password }};dbname={{ limesurvey_db_name }};',
-      'emulatePrepare' => true,
-      'username' => '{{ limesurvey_db_user }}',
-      'password' => '{{ limesurvey_db_password }}',
-      'charset' => 'utf8',
-      'tablePrefix' => 'lime_',
-    ),
+<?php
+// {{ ansible_managed }}
 
-    'session' => array (
-      'sessionName'=>'LS-{{ limesurvey_session_name_id }}'
-    ),
-    'request' => array(
-      'hostInfo' => '{{ limesurvey_http_proto }}://{{ limesurvey_domain }}',
-    ),	
-    'urlManager' => array(
-      'urlFormat' => 'path',
-      'rules' => array(
-      ),
-      'showScriptName' => false,
-    ),
+if (!defined('BASEPATH')) {
+    exit('No direct script access allowed');
+}
 
-  ),
-
-  'config'=>array(
-    'debug' => 0,
-    'debugsql'=>0,
+$config = json_decode(<<<'JSON'
+{{ __limesurvey_config | to_nice_json }}
+JSON, true, 512, JSON_THROW_ON_ERROR);
 {% if limesurvey_webserver_auth %}
-    'auth_webserver_autocreate_user' => true,
-    'auth_webserver_autocreate_profile' => Array('full_name' => $_SERVER['{{ limesurvey_webserver_auth_full_name }}'],'email' => $_SERVER['{{ limesurvey_webserver_auth_email }}'],'lang'=>'fr'),
-    'auth_webserver_autocreate_permissions' => Array('surveys' => array('create'=>true,'read'=>false,'update'=>true,'delete'=>false)),
-{% endif %}
-  )
+
+$config['config']['auth_webserver_autocreate_profile'] = array(
+    'full_name' => $_SERVER['{{ limesurvey_webserver_auth_full_name }}'] ?? '',
+    'email' => $_SERVER['{{ limesurvey_webserver_auth_email }}'] ?? '',
+    'lang' => '{{ limesurvey_webserver_auth_lang }}',
 );
-/* End of file config.php */
-/* Location: ./application/config/config.php */
+{% endif %}
+
+return $config;

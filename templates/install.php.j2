@@ -1,0 +1,16 @@
+<?php
+if (!defined('BASEPATH')) {
+    exit('No direct script access allowed');
+}
+
+$config = require '{{ __limesurvey_config_dir }}/config.php';
+$admin = json_decode(<<<'JSON'
+{{ {
+  'defaultuser': limesurvey_admin_user,
+  'defaultpass': limesurvey_admin_password,
+  'siteadminemail': limesurvey_admin_email,
+} | to_nice_json }}
+JSON, true, 512, JSON_THROW_ON_ERROR);
+$config['config'] = array_merge($config['config'], $admin);
+
+return $config;
