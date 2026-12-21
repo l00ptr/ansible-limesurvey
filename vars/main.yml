@@ -1,2 +1,52 @@
 ---
-# vars file for l00ptr.limesurvey
+# Without a trailing slash, or dirname would return the document root itself
+__limesurvey_site_dir: "{{ limesurvey_home | regex_replace('/+$', '') | dirname }}"
+__limesurvey_config_dir: "{{ limesurvey_home }}/application/config"
+# Kept out of the document root
+__limesurvey_runtime_dir: "{{ __limesurvey_site_dir }}/runtime"
+__limesurvey_release: "{{ limesurvey_src_dir }}/limesurvey_{{ limesurvey_version }}"
+__limesurvey_staging: "{{ limesurvey_src_dir }}/.limesurvey_staging"
+__limesurvey_console: application/commands/console.php
+__limesurvey_sync_excludes: >-
+  {{ ['/upload', '/tmp', '/application/config/config.php', '/application/config/security.php',
+      '/application/config/allowed_hosts.php'] + limesurvey_sync_excludes }}
+__limesurvey_code_changed: >-
+  {{ __limesurvey_code_stat.results | map(attribute='stat.checksum', default='') | unique | length > 1 }}
+
+__limesurvey_config_base:
+  components:
+    db:
+      connectionString: >-
+        pgsql:host={{ limesurvey_db_host }};port={{ limesurvey_db_port }};dbname={{
+        limesurvey_db_name }};sslmode={{ limesurvey_db_sslmode }}
+      emulatePrepare: true
+      username: "{{ limesurvey_db_user }}"
+      password: "{{ limesurvey_db_password }}"
+      charset: utf8
+      tablePrefix: "{{ limesurvey_db_table_prefix }}"
+    session:
+      sessionName: "LS-{{ limesurvey_session_name_id }}"
+    urlManager:
+      urlFormat: path
+      rules: {}
+      showScriptName: true
+  runtimePath: "{{ __limesurvey_runtime_dir }}"
+  config:
+    debug: 0
+    debugsql: 0
+# Links must not depend on the Host header of the request
+__limesurvey_config_url:
+  components:
+    request:
+      hostInfo: "{{ limesurvey_public_url | regex_replace('^(https?://[^/]+).*$', '\\1') }}"
+  config:
+    publicurl: "{{ limesurvey_public_url }}"
+__limesurvey_config_auth:
+  config:
+    auth_webserver_autocreate_user: true
+    auth_webserver_autocreate_permissions: "{{ limesurvey_webserver_auth_permissions }}"
+__limesurvey_config: >-
+  {{ __limesurvey_config_base
+     | combine(__limesurvey_config_url if limesurvey_public_url else {},
+               __limesurvey_config_auth if limesurvey_webserver_auth else {},
+               limesurvey_config, recursive=true) }}

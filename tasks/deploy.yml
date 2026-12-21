@@ -1,0 +1,79 @@
+---
+- name: Compare the deployed code with the release
+  ansible.builtin.stat:
+    path: "{{ item }}/application/config/version.php"
+  loop:
+    - "{{ limesurvey_home }}"
+    - "{{ __limesurvey_release }}"
+  register: __limesurvey_code_stat
+
+- name: Enter maintenance mode
+  ansible.builtin.include_tasks: maintenance.yml
+  when:
+    - __limesurvey_db_installed
+    - __limesurvey_code_changed
+
+- name: Deploy the code
+  ansible.posix.synchronize:
+    src: "{{ __limesurvey_release }}/"
+    dest: "{{ limesurvey_home }}/"
+    delete: true
+    rsync_opts: "{{ ['--omit-dir-times'] + (__limesurvey_sync_excludes | map('regex_replace', '^', '--exclude=') | list) }}"
+  delegate_to: "{{ inventory_hostname }}"
+  register: __limesurvey_sync
+
+- name: Add the default content of writable directories
+  ansible.posix.synchronize:
+    src: "{{ __limesurvey_release }}/{{ item }}/"
+    dest: "{{ limesurvey_home }}/{{ item }}/"
+    times: false
+    rsync_opts:
+      - --ignore-existing
+      - "--chown={{ limesurvey_user }}:{{ limesurvey_group }}"
+      - --chmod=D0750,F0640
+  delegate_to: "{{ inventory_hostname }}"
+  loop: [upload, tmp]
+
+# Files of an adopted installation may belong to another account.
+# Links are not followed: they could point outside of the document root.
+- name: Set the owner of writable directories # noqa: no-handler
+  ansible.builtin.file:
+    path: "{{ limesurvey_home }}/{{ item }}/"
+    state: directory
+    recurse: true
+    follow: false
+    owner: "{{ limesurvey_user }}"
+    group: "{{ limesurvey_group }}"
+  loop: [upload, tmp]
+  when: __limesurvey_code_changed or __limesurvey_config_file is changed
+
+- name: Clear caches # noqa: no-handler
+  ansible.builtin.file:
+    path: "{{ __limesurvey_runtime_dir }}/cache"
+    state: absent
+  when: __limesurvey_sync is changed
+
+- name: Install the database
+  ansible.builtin.include_tasks: install.yml
+  when: not __limesurvey_db_installed
+
+# Does nothing if the database is up to date
+- name: Migrate the database
+  ansible.builtin.include_tasks: migrate.yml
+  when: __limesurvey_db_installed
+
+# hard-cli can also come from a failed update, or from a backup
+- name: Leave maintenance mode
+  ansible.builtin.command:
+    argv:
+      - "{{ limesurvey_php_binary }}"
+      - "{{ __limesurvey_console }}"
+      - setMaintenanceMode
+      - "{{ 'off' if __limesurvey_mode_before == 'hard-cli' else __limesurvey_mode_before }}"
+    chdir: "{{ limesurvey_home }}"
+  become: true
+  become_user: "{{ limesurvey_user }}"
+  when: (__limesurvey_maintenance | default({})) is changed or __limesurvey_mode_before == 'hard-cli'
+  changed_when: true
+  vars:
+    __limesurvey_mode_before: "{{ __limesurvey_db_settings.maintenancemode | default('off', true) }}"

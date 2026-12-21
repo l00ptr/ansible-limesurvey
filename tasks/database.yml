@@ -1,0 +1,48 @@
+---
+- name: Query the database
+  become: true
+  become_user: "{{ limesurvey_user }}"
+  module_defaults:
+    community.postgresql.postgresql_query:
+      login_host: "{{ limesurvey_db_host }}"
+      login_port: "{{ limesurvey_db_port }}"
+      login_db: "{{ limesurvey_db_name }}"
+      login_user: "{{ limesurvey_db_user }}"
+      login_password: "{{ limesurvey_db_password }}"
+      ssl_mode: "{{ limesurvey_db_sslmode }}"
+  block:
+    - name: Look for LimeSurvey tables
+      community.postgresql.postgresql_query:
+        query: SELECT to_regclass(%s) IS NOT NULL AS installed
+        positional_args:
+          - '"{{ limesurvey_db_table_prefix }}settings_global"'
+      register: __limesurvey_db_tables
+      until: __limesurvey_db_tables is succeeded
+      retries: 5
+      delay: 3
+
+    - name: Read LimeSurvey settings from the database
+      community.postgresql.postgresql_query:
+        query: >-
+          SELECT stg_name, stg_value
+          FROM "{{ limesurvey_db_table_prefix }}settings_global"
+          WHERE stg_name IN ('DBVersion', 'DBUpdateIncomplete', 'maintenancemode')
+      register: __limesurvey_db_settings_query
+      when: __limesurvey_db_tables.query_result[0].installed
+
+- name: Set database facts
+  ansible.builtin.set_fact:
+    __limesurvey_db_installed: "{{ __limesurvey_db_tables.query_result[0].installed }}"
+    __limesurvey_db_settings: >-
+      {{ __limesurvey_db_settings_query.query_result | default([])
+         | items2dict(key_name='stg_name', value_name='stg_value') }}
+
+- name: Check that the database is in a consistent state
+  ansible.builtin.assert:
+    that:
+      - not __limesurvey_db_installed or 'DBVersion' in __limesurvey_db_settings
+      - "'DBUpdateIncomplete' not in __limesurvey_db_settings"
+    fail_msg: >-
+      The LimeSurvey database is incomplete, or a previous migration was interrupted.
+      Restore a backup before running this role again.
+    quiet: true

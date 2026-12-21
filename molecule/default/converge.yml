@@ -2,6 +2,7 @@
 - name: Converge
   hosts: all
   vars:
+    limesurvey_domain: survey.example.org
     limesurvey_session_name_id: DALIDALIBODALIBO
   pre_tasks:
     - name: Update apt cache.

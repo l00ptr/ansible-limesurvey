@@ -1,18 +1,69 @@
 ---
-# defaults file for install
-limesurvey_version: 5.1.14+210927
-limesurvey_http_rootdir: /var/www/
-limesurvey_domain: limesurvey.example.com
-limesurvey_http_user: www-data
-limesurvey_http_group: www-data
-limesurvey_http_proto: https
-limesurvey_db_type: postgresql
+limesurvey_version: "7.16.0+261221"
+limesurvey_download_url: >-
+  https://download.limesurvey.org/{{
+    'latest-master' if limesurvey_version is version('7', '>=')
+    else 'latest-v' ~ limesurvey_version.split('.')[0] ~ '.x'
+  }}/limesurvey{{ limesurvey_version }}.zip
+
+limesurvey_checksum: "sha256:{{ limesurvey_download_url | regex_replace('\\.zip$', '-sha256-checksum.txt') }}"
+
+# Tools needed by this role. Set to [] if they are managed elsewhere.
+limesurvey_packages:
+  - acl
+  - python3-psycopg2
+  - rsync
+  - unzip
+
+# Account running PHP. It must already exist.
+limesurvey_user: www-data
+limesurvey_group: "{{ limesurvey_user }}"
+limesurvey_php_binary: php
+
+# Required: limesurvey_domain, e.g. survey.example.org
+# Document root. Its content is managed by this role: files unknown to LimeSurvey are deleted,
+# except uploads, temporary files, config.php, security.php and limesurvey_sync_excludes.
+limesurvey_home: "/srv/www/sites/{{ limesurvey_domain }}/public"
+# The code is extracted in {{ limesurvey_src_dir }}/limesurvey_<version>, then copied with rsync
+limesurvey_src_dir: /usr/local/src
+# Other files to keep in the document root: rsync patterns, "/" being the document root
+limesurvey_sync_excludes:
+  - /.well-known
+
+# PostgreSQL. The role and the database must already exist.
+# The host can be a socket directory, e.g. /var/run/postgresql
 limesurvey_db_host: localhost
-limesurvey_db_user: limesurvey
-limesurvey_db_password: limepassword
-limesurvey_db_name: limesurvey
 limesurvey_db_port: 5432
+limesurvey_db_name: limesurvey
+limesurvey_db_user: limesurvey
+limesurvey_db_password: ""
+limesurvey_db_sslmode: prefer
+limesurvey_db_table_prefix: lime_
+
+# First administrator, only used on the first installation
+limesurvey_admin_user: admin
+limesurvey_admin_password: ""
+limesurvey_admin_email: ""
+
+# All links use this URL, whatever the Host header of the request is
+limesurvey_public_url: "https://{{ limesurvey_domain }}"
+# Name of the session cookie, prefixed with "LS-"
+limesurvey_session_name_id: LIMESURVEY
+
+# Create users authenticated by the web server (or a proxy such as LemonLDAP::NG) on their
+# first login. The core plugin "Webserver" must also be enabled in LimeSurvey.
 limesurvey_webserver_auth: false
+# $_SERVER keys holding the full name and the email address
 limesurvey_webserver_auth_full_name: HTTP_AUTH_CN
 limesurvey_webserver_auth_email: HTTP_AUTH_MAIL
-limesurvey_session_name_id: "{{ lookup('password', '/dev/null length=16 chars=ascii_letters') }}"
+limesurvey_webserver_auth_lang: auto
+limesurvey_webserver_auth_permissions:
+  surveys: {create: true, read: false, update: true, delete: false}
+
+# Merged recursively into config.php, see README.md
+limesurvey_config: {}
+
+# Encryption keys, in hexadecimal (48 and 64 characters). Generated on the host when empty.
+# An existing security.php is never overwritten.
+limesurvey_encryption_nonce: ""
+limesurvey_encryption_secretboxkey: ""
